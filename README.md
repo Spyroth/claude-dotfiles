@@ -14,7 +14,7 @@ Cloud sessions don't load the plugins installed on your computer, and they ignor
 ## Setup
 
 1. **Copy this repo.** Use **Use this template** or fork it. It must be **public**, because the setup script downloads it without logging in.
-2. **Edit `plugins.txt`.** Add one line per plugin: `name repo branch [subfolder]`.
+2. **Edit `plugins.txt`.** Add one line per plugin: `name repo branch [subfolder] [off]`.
    ```
    superpowers      obra/superpowers                   main
    frontend-design  anthropics/claude-plugins-official main  plugins/frontend-design
@@ -38,7 +38,15 @@ Cloud sessions don't load the plugins installed on your computer, and they ignor
 - **Add or remove a plugin or skill:** edit `plugins.txt` and push. Your next session downloads the change at startup. A line can point to a plugin (a folder with `.claude-plugin/plugin.json`) or to a plain skill folder (with a `SKILL.md`).
 - **When you need `/reload-plugins`:** skill text loads live, so new or updated skills work right away. Claude asks you to run `/reload-plugins` only when a plugin was added or removed, or when its hooks, agents, commands or MCP servers changed.
 - **Personal instructions:** add a `CLAUDE.md` at the root of the repo. It's copied to `~/.claude/CLAUDE.md` in every session. This repo is public, so don't put anything private in it.
+- **Install a plugin turned off:** add `off` at the end of its line. To use it in a session, ask Claude to run `claude plugin enable <name>@skills-dir`, then run `/reload-plugins`.
 - **Plugin updates:** each session pulls the latest commit of every plugin's branch. To keep a plugin on a fixed version, replace `main` with a tag, e.g. `v7.0.2`.
+
+## Security
+
+Every session runs code from this repo and from every plugin it lists, so treat them as code you trust:
+
+- **This repo:** only you and the collaborators you add can push to it. Turn on two-factor authentication on your GitHub account. For extra safety, add a branch protection rule on `main` that blocks force pushes.
+- **Third-party plugins:** their authors can change them at any time, and plugin hooks run commands in your sessions. Only list repos you trust. To review updates before they reach you, pin a tag instead of `main`.
 
 ## Limits
 

@@ -1,4 +1,6 @@
-# name  repo  ref  [subfolder]
-superpowers      obra/superpowers                  main
-frontend-design  anthropics/claude-plugins-official main  plugins/frontend-design
-archify          tt-a1i/archify                     main  archify
+# name  repo  ref  [subfolder] [off]
+superpowers        obra/superpowers                   main  off
+frontend-design    anthropics/claude-plugins-official main  plugins/frontend-design
+archify            tt-a1i/archify                     main  archify
+archify-pr         tt-a1i/archify                     main  archify-pr
+mattpocock-skills  mattpocock/skills                  main

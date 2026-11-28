@@ -1,5 +1,6 @@
 #!/bin/bash
 # Installs every plugin or skill in plugins.txt into ~/.claude/skills/<name>.
+# "off" on a line installs a plugin disabled (enable: claude plugin enable <name>@skills-dir).
 # --pull: update this repo first, and tell Claude to ask for /reload-plugins
 #         when a change needs it (used by the session-start hook).
 D="$(cd "$(dirname "$0")" && pwd)"
@@ -17,7 +18,8 @@ parts() {
 }
 
 fetch() {
-  local name=$1 repo=$2 ref=$3 sub=$4 tmp sha
+  local name=$1 repo=$2 ref=$3 sub= off= tmp sha t
+  for t in $4; do [ "$t" = off ] && off=1 || sub=$t; done
   tmp=$(mktemp -d)
   if [ -z "$sub" ]; then
     git clone -q --depth 1 -b "$ref" "https://github.com/$repo" "$tmp/p" &&
@@ -27,7 +29,10 @@ fetch() {
     git -C "$tmp/r" sparse-checkout set "$sub" &&
     sha=$(git -C "$tmp/r" rev-parse --short HEAD) &&
     mv "$tmp/r/$sub" "$tmp/p"
-  fi && rm -rf "$S/$name" && mv "$tmp/p" "$S/$name" &&
+  fi && { [ -z "$off" ] || [ ! -f "$tmp/p/.claude-plugin/plugin.json" ] ||
+    { jq '. + {defaultEnabled: false}' "$tmp/p/.claude-plugin/plugin.json" > "$tmp/pj" &&
+      mv "$tmp/pj" "$tmp/p/.claude-plugin/plugin.json"; }; } &&
+    rm -rf "$S/$name" && mv "$tmp/p" "$S/$name" &&
     echo "$name $sha $(parts "$S/$name")" > "$S/.fp-$name" || echo "WARN: $name failed" >&2
   rm -rf "$tmp"
 }
@@ -38,7 +43,7 @@ for n in $(echo "$old" | awk '$1 != "dotfiles" {print $1}'); do
   echo "$want" | grep -qx "$n" || rm -rf "${S:?}/$n"
 done
 grep -vE '^\s*(#|$)' "$D/plugins.txt" | {
-  while read -r name repo ref sub; do fetch "$name" "$repo" "$ref" "$sub" & done
+  while read -r name repo ref rest; do fetch "$name" "$repo" "$ref" "$rest" & done
   wait
 }
 
