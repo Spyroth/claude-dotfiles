@@ -8,7 +8,13 @@ S="$HOME/.claude/skills"
 F="$S/.fingerprint"
 mkdir -p "$S"
 old=$(cat "$F" 2>/dev/null)
-[ "$1" = "--pull" ] && git -C "$D" pull -q --ff-only
+if [ "$1" = "--pull" ]; then
+  before=$(sha256sum "$0")
+  git -C "$D" pull -q --ff-only
+  # This script changed: run the new version instead of the old one.
+  [ "$before" != "$(sha256sum "$0")" ] && exec bash "$0" --pulled
+fi
+[ "$1" = "--pulled" ] && set -- --pull
 
 # Skill text reloads live. Only these plugin parts need /reload-plugins.
 parts() {
