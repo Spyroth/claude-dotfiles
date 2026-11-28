@@ -8,7 +8,7 @@ Cloud sessions don't load the plugins installed on your computer, and they ignor
 
 - The cloud environment's **setup script** clones this repo and runs `install.sh`.
 - `install.sh` downloads every plugin in `plugins.txt` into `~/.claude/skills/<name>/`. Claude Code loads any plugin folder it finds there, so you don't need environment variables.
-- This repo is itself a small plugin. Its **session-start hook** pulls the latest version of the repo and the plugins. If anything changed, Claude reminds you to run `/reload-plugins`.
+- This repo is itself a small plugin. Its **session-start hook** pulls the latest version of the repo and the plugins. If a change needs it, Claude reminds you to run `/reload-plugins`.
 - The hook only runs in cloud sessions (`CLAUDE_CODE_REMOTE=true`), never on your own computer.
 
 ## Setup
@@ -35,11 +35,12 @@ Cloud sessions don't load the plugins installed on your computer, and they ignor
 
 ## Day to day
 
-- **Add or remove a plugin:** edit `plugins.txt` and push. Your next session downloads the change and Claude tells you to run `/reload-plugins`.
+- **Add or remove a plugin or skill:** edit `plugins.txt` and push. Your next session downloads the change at startup. A line can point to a plugin (a folder with `.claude-plugin/plugin.json`) or to a plain skill folder (with a `SKILL.md`).
+- **When you need `/reload-plugins`:** skill text loads live, so new or updated skills work right away. Claude asks you to run `/reload-plugins` only when a plugin was added or removed, or when its hooks, agents, commands or MCP servers changed.
 - **Personal instructions:** add a `CLAUDE.md` at the root of the repo. It's copied to `~/.claude/CLAUDE.md` in every session. This repo is public, so don't put anything private in it.
 - **Plugin updates:** each session pulls the latest commit of every plugin's branch. To keep a plugin on a fixed version, replace `main` with a tag, e.g. `v7.0.2`.
 
 ## Limits
 
 - Only public GitHub repos are supported as plugin sources.
-- Each cloud session starts from the environment's saved setup, which is rebuilt about every 7 days or when you edit the setup script. Changes made since then arrive through the hook and need `/reload-plugins`.
+- Each cloud session starts from the environment's saved setup, which is rebuilt about every 7 days or when you edit the setup script. Changes made since then arrive through the hook, and some need `/reload-plugins` (see above).

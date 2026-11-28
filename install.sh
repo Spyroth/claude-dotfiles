@@ -1,13 +1,20 @@
 #!/bin/bash
-# Installs every plugin in plugins.txt into ~/.claude/skills/<name>.
-# --pull: update this repo first, and print a notice for Claude if anything
-#         changed (used by the session-start hook).
+# Installs every plugin or skill in plugins.txt into ~/.claude/skills/<name>.
+# --pull: update this repo first, and tell Claude to ask for /reload-plugins
+#         when a change needs it (used by the session-start hook).
 D="$(cd "$(dirname "$0")" && pwd)"
 S="$HOME/.claude/skills"
 F="$S/.fingerprint"
 mkdir -p "$S"
 old=$(cat "$F" 2>/dev/null)
 [ "$1" = "--pull" ] && git -C "$D" pull -q --ff-only
+
+# Skill text reloads live. Only these plugin parts need /reload-plugins.
+parts() {
+  [ -f "$1/.claude-plugin/plugin.json" ] || { echo "skill -"; return; }
+  echo "plugin $(cd "$1" && find .claude-plugin hooks agents commands output-styles .mcp.json \
+    -type f 2>/dev/null | sort | xargs -r sha256sum | sha256sum | cut -c1-12)"
+}
 
 fetch() {
   local name=$1 repo=$2 ref=$3 sub=$4 tmp sha
@@ -21,7 +28,7 @@ fetch() {
     sha=$(git -C "$tmp/r" rev-parse --short HEAD) &&
     mv "$tmp/r/$sub" "$tmp/p"
   fi && rm -rf "$S/$name" && mv "$tmp/p" "$S/$name" &&
-    echo "$name $sha" > "$S/.fp-$name" || echo "WARN: $name failed" >&2
+    echo "$name $sha $(parts "$S/$name")" > "$S/.fp-$name" || echo "WARN: $name failed" >&2
   rm -rf "$tmp"
 }
 
@@ -36,13 +43,17 @@ grep -vE '^\s*(#|$)' "$D/plugins.txt" | {
 }
 
 [ -f "$D/CLAUDE.md" ] && cp "$D/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
-{ echo "dotfiles $(git -C "$D" rev-parse --short HEAD)"; cat "$S"/.fp-* 2>/dev/null; } | sort > "$F"
+{ echo "dotfiles $(git -C "$D" rev-parse --short HEAD) $(parts "$D")"; cat "$S"/.fp-* 2>/dev/null; } | sort > "$F"
 rm -f "$S"/.fp-*
 { echo "built: $(date -u +%FT%TZ)"; cat "$F"; } > "$S/.setup-info"
 
-if [ "$1" = "--pull" ] && [ "$old" != "$(cat "$F")" ]; then
-  echo "Dotfiles update: the plugin setup changed since this session's image was built."
-  diff <(echo "$old") "$F" | grep '^[<>]' | sed 's/^</  before:/; s/^>/  now:   /'
-  echo "Tell the user, at the start of your first reply, to run /reload-plugins to load the changes."
+# Compare only the plugin parts that need a reload (name + parts hash).
+key() { awk '$3 == "plugin" {print $1, $4}'; }
+if [ "$1" = "--pull" ] && echo "$old" | awk 'NF == 4' | grep -q .; then
+  changed=$(diff <(echo "$old" | key) <(key < "$F") | grep '^[<>]' | awk '{print $2}' | sort -u | paste -sd, -)
+  if [ -n "$changed" ]; then
+    echo "Dotfiles update: since this session's image was built, these plugins were added, removed, or had their hooks, agents, commands or MCP servers changed: $changed."
+    echo "Tell the user, at the start of your first reply, to run /reload-plugins to load them. Skills are already up to date."
+  fi
 fi
 exit 0
