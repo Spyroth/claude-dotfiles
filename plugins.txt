@@ -1,0 +1,3 @@
+# name  repo  ref  [subfolder]
+superpowers      obra/superpowers                  main
+frontend-design  anthropics/claude-plugins-official main  plugins/frontend-design

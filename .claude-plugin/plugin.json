@@ -1,0 +1,5 @@
+{
+  "name": "dotfiles",
+  "description": "Installs the plugins listed in plugins.txt and keeps them updated",
+  "version": "1.0.0"
+}
