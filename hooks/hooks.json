@@ -6,8 +6,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ \"$CLAUDE_CODE_REMOTE\" = true ] && bash \"${CLAUDE_PLUGIN_ROOT}/install.sh\" --pull 2>/dev/null || true",
-            "timeout": 60
+            "command": "if [ \"$CLAUDE_CODE_REMOTE\" = true ]; then bash \"${CLAUDE_PLUGIN_ROOT}/install.sh\" --pull; else bash \"${CLAUDE_PLUGIN_ROOT}/sync.sh\"; fi 2>/dev/null; true",
+            "shell": "bash",
+            "timeout": 90
           }
         ]
       }

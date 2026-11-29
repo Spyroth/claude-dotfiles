@@ -1,8 +1,9 @@
 #!/bin/bash
-# Installs every plugin or skill in plugins.txt into ~/.claude/skills/<name>.
+# Installs every plugin or skill in plugins.txt into ~/.claude/skills/<name>,
+# and makes ~/.claude/CLAUDE.md import this repo's CLAUDE.md.
 # "off" on a line installs a plugin disabled (enable: claude plugin enable <name>@skills-dir).
-# --pull: update this repo first, and tell Claude to ask for /reload-plugins
-#         when a change needs it (used by the session-start hook).
+# --pull:   update this repo first, then report (cloud session-start hook).
+# --report: tell Claude to ask for /reload-plugins when a change needs it.
 D="$(cd "$(dirname "$0")" && pwd)"
 S="$HOME/.claude/skills"
 F="$S/.fingerprint"
@@ -10,11 +11,11 @@ mkdir -p "$S"
 old=$(cat "$F" 2>/dev/null)
 if [ "$1" = "--pull" ]; then
   before=$(sha256sum "$0")
-  git -C "$D" pull -q --ff-only
+  GIT_TERMINAL_PROMPT=0 git -C "$D" pull -q --ff-only
   # This script changed: run the new version instead of the old one.
   [ "$before" != "$(sha256sum "$0")" ] && exec bash "$0" --pulled
 fi
-[ "$1" = "--pulled" ] && set -- --pull
+case "$1" in --pull|--pulled|--report) report=1 ;; esac
 
 # Skill text reloads live. Only these plugin parts need /reload-plugins.
 parts() {
@@ -36,8 +37,7 @@ fetch() {
     sha=$(git -C "$tmp/r" rev-parse --short HEAD) &&
     mv "$tmp/r/$sub" "$tmp/p"
   fi && { [ -z "$off" ] || [ ! -f "$tmp/p/.claude-plugin/plugin.json" ] ||
-    { jq '. + {defaultEnabled: false}' "$tmp/p/.claude-plugin/plugin.json" > "$tmp/pj" &&
-      mv "$tmp/pj" "$tmp/p/.claude-plugin/plugin.json"; }; } &&
+    sed -i '0,/{/s//{\n  "defaultEnabled": false,/' "$tmp/p/.claude-plugin/plugin.json"; } &&
     rm -rf "$S/$name" && mv "$tmp/p" "$S/$name" &&
     echo "$name $sha $(parts "$S/$name")" > "$S/.fp-$name" || echo "WARN: $name failed" >&2
   rm -rf "$tmp"
@@ -48,22 +48,30 @@ want=$(grep -vE '^\s*(#|$)' "$D/plugins.txt" | awk '{print $1}')
 for n in $(echo "$old" | awk '$1 != "dotfiles" {print $1}'); do
   echo "$want" | grep -qx "$n" || rm -rf "${S:?}/$n"
 done
-grep -vE '^\s*(#|$)' "$D/plugins.txt" | {
+grep -vE '^\s*(#|$)' "$D/plugins.txt" | tr -d '\r' | {
   while read -r name repo ref rest; do fetch "$name" "$repo" "$ref" "$rest" & done
   wait
 }
 
-[ -f "$D/CLAUDE.md" ] && cp "$D/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
+# ~/.claude/CLAUDE.md imports the repo's CLAUDE.md; anything else in it stays local.
+M="$HOME/.claude/CLAUDE.md"
+I="@~/.claude/skills/dotfiles/CLAUDE.md"
+if [ ! -f "$M" ]; then
+  echo "$I" > "$M"
+elif ! grep -qxF "$I" "$M"; then
+  { echo "$I"; echo; cat "$M"; } > "$M.tmp" && mv "$M.tmp" "$M"
+fi
+
 { echo "dotfiles $(git -C "$D" rev-parse --short HEAD) $(parts "$D")"; cat "$S"/.fp-* 2>/dev/null; } | sort > "$F"
 rm -f "$S"/.fp-*
 { echo "built: $(date -u +%FT%TZ)"; cat "$F"; } > "$S/.setup-info"
 
 # Compare only the plugin parts that need a reload (name + parts hash).
 key() { awk '$3 == "plugin" {print $1, $4}'; }
-if [ "$1" = "--pull" ] && echo "$old" | awk 'NF == 4' | grep -q .; then
+if [ -n "$report" ] && echo "$old" | awk 'NF == 4' | grep -q .; then
   changed=$(diff <(echo "$old" | key) <(key < "$F") | grep '^[<>]' | awk '{print $2}' | sort -u | paste -sd, -)
   if [ -n "$changed" ]; then
-    echo "Dotfiles update: since this session's image was built, these plugins were added, removed, or had their hooks, agents, commands or MCP servers changed: $changed."
+    echo "Dotfiles update: since this session started, these plugins were added, removed, or had their hooks, agents, commands or MCP servers changed: $changed."
     echo "Tell the user, at the start of your first reply, to run /reload-plugins to load them. Skills are already up to date."
   fi
 fi
