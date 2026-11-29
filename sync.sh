@@ -37,12 +37,14 @@ validate() {
 publish() { # $1 = commit message; files already staged
   g diff --cached --quiet && { echo "Nothing to send."; return 0; }
   validate || { g reset -q; echo "Not sent: fix the problems above first. Your local changes are kept."; return 1; }
-  g -c user.name="${GIT_AUTHOR_NAME:-$(g config user.name || echo "$USER")}" \
-    -c user.email="${GIT_AUTHOR_EMAIL:-$(g config user.email || echo "$USER@localhost")}" \
-    commit -q -m "$1" &&
+  local n e; n=$(g config user.name); e=$(g config user.email)
+  [ -n "$n" ] || n=${USER:-${USERNAME:-dotfiles}}
+  [ -n "$e" ] || e="$n@$(hostname)"
+  g -c user.name="$n" -c user.email="$e" commit -q -m "$1" &&
   g -c rebase.autoStash=true pull -q --rebase &&
   g push -q && echo "Sent to GitHub." && bash "$D/install.sh" >/dev/null && return 0
-  echo "Could not send to GitHub. Check that git can push to this repo (sign in to GitHub on this computer)."
+  g reset -q --soft '@{u}' 2>/dev/null; g reset -q
+  echo "Could not send to GitHub. Check that git can push to this repo (sign in to GitHub on this computer). Your local changes are kept."
   return 1
 }
 
@@ -116,7 +118,7 @@ while IFS= read -r line; do
   code=${line:0:2}; p=${line:3}; p=${p#\"}; p=${p%\"}
   echo "$conflicts" | grep -qxF "$p" && continue
   case "$code" in
-    "??") what="new on this computer" ;;
+    "??"|A*) what="new on this computer" ;;
     *D*) what="deleted on this computer" ;;
     *) what="changed on this computer" ;;
   esac
@@ -131,7 +133,8 @@ inst="$HOME/.claude/plugins/installed_plugins.json"
 if [ -f "$inst" ]; then
   for id in $(grep -oE '"[A-Za-z0-9._-]+@[A-Za-z0-9._-]+"' "$inst" | tr -d '"' | sort -u); do
     n=${id%@*}
-    if echo "$m" | grep -qxF "$n"; then
+    if is_local_only "$id"; then continue
+    elif echo "$m" | grep -qxF "$n"; then
       add "DUPLICATE $n is in the repo and also installed with /plugin as $id, so it loads twice. Options: remove the /plugin copy: \`claude plugin uninstall $id\` / keep both: \`$ME local $id\`."
     elif ! is_local_only "$id"; then
       add "LOCAL-PLUGIN $id was installed with /plugin on this computer and isn't in the repo. Options: add it to the repo (find its GitHub repo and folder from ~/.claude/plugins/known_marketplaces.json and the marketplace's .claude-plugin/marketplace.json, add a line to plugins.txt, run \`$ME push plugins.txt\`, then \`claude plugin uninstall $id\`) / keep it on this computer only: \`$ME local $id\`."
