@@ -41,7 +41,7 @@ publish() { # $1 = commit message; files already staged
   [ -n "$n" ] || n=${USER:-${USERNAME:-dotfiles}}
   [ -n "$e" ] || e="$n@$(hostname)"
   g -c user.name="$n" -c user.email="$e" commit -q -m "$1" &&
-  g -c rebase.autoStash=true pull -q --rebase &&
+  g -c rebase.autoStash=true pull -q --rebase >/dev/null 2>&1 &&
   g push -q && echo "Sent to GitHub." && bash "$D/install.sh" >/dev/null && return 0
   g reset -q --soft '@{u}' 2>/dev/null; g reset -q
   echo "Could not send to GitHub. Check that git can push to this repo (sign in to GitHub on this computer). Your local changes are kept."
@@ -76,7 +76,7 @@ case "$1" in
       [ -e "$p" ] && cp -a "$p" "$tmp/$p"
       g update-index --no-skip-worktree -- "$p"; g checkout -q HEAD -- "$p" 2>/dev/null
     done
-    g -c rebase.autoStash=true pull -q --rebase || { echo "Could not get the GitHub version."; exit 1; }
+    g -c rebase.autoStash=true pull -q --rebase >/dev/null 2>&1 || { echo "Could not get the GitHub version."; exit 1; }
     for p in "$@"; do rm -rf -- "${p:?}"; [ -e "$tmp/$p" ] && cp -a "$tmp/$p" "$p"; done
     rm -rf "$tmp"
     g add -A -- "$@" && publish "Sync from $(hostname), local version kept: $*"; exit ;;
@@ -109,7 +109,7 @@ done
 
 pulled=
 if [ -n "$remote" ] && [ -z "$conflicts" ]; then
-  if g -c rebase.autoStash=true pull -q --rebase 2>/dev/null; then pulled=1
+  if g -c rebase.autoStash=true pull -q --rebase >/dev/null 2>&1; then pulled=1
   else g rebase --abort 2>/dev/null; add "ERROR pulling from GitHub failed. Show the user \`git -C '$D' status\` and help them fix it."; fi
 fi
 
