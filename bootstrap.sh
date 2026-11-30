@@ -17,15 +17,30 @@ case "$(uname -s)" in
   *) die "Unsupported system: $(uname -s). Supported: Linux and Windows." ;;
 esac
 
+sudo=""; [ "$(id -u)" -ne 0 ] && sudo="sudo"
+pkg_install() { # $1 = package name
+  if command -v apt-get >/dev/null; then $sudo apt-get update -qq && $sudo apt-get install -y -qq "$1"
+  elif command -v dnf >/dev/null; then $sudo dnf install -y -q "$1"
+  elif command -v pacman >/dev/null; then $sudo pacman -S --noconfirm --needed "$1"
+  elif command -v zypper >/dev/null; then $sudo zypper -n -q install "$1"
+  else return 2
+  fi
+}
+
 if ! command -v git >/dev/null 2>&1; then
   [ "$os" = windows ] && die "git is missing. Run bootstrap.ps1 from PowerShell instead: it installs git first."
   say "Installing git (your password may be asked)"
-  sudo=""; [ "$(id -u)" -ne 0 ] && sudo="sudo"
-  if command -v apt-get >/dev/null; then $sudo apt-get update -qq && $sudo apt-get install -y -qq git
-  elif command -v dnf >/dev/null; then $sudo dnf install -y -q git
-  elif command -v pacman >/dev/null; then $sudo pacman -S --noconfirm --needed git
-  elif command -v zypper >/dev/null; then $sudo zypper -n -q install git
-  else die "git is missing and no known package manager was found. Install git, then run this script again."
+  pkg_install git || die "git is missing and couldn't be installed. Install git, then run this script again."
+fi
+
+# Some plugins run Node.js in their hooks. Missing Node isn't fatal: those hooks just fail.
+if ! command -v node >/dev/null 2>&1; then
+  if [ "$os" = windows ]; then
+    echo "Note: Node.js isn't installed. Run bootstrap.ps1 from PowerShell to install it, or get it from https://nodejs.org."
+  else
+    say "Installing Node.js, used by some plugins' hooks (your password may be asked)"
+    pkg_install nodejs ||
+      echo "Warning: couldn't install Node.js. Install it from your package manager or https://nodejs.org: some plugins' hooks need it."
   fi
 fi
 

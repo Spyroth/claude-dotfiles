@@ -28,14 +28,14 @@ curl -fsSL https://raw.githubusercontent.com/YOUR_USER/claude-dotfiles/main/boot
 
 **Windows (PowerShell):**
 
-To open PowerShell, press the **Windows key**, type `PowerShell`, and click **Windows PowerShell**. Administrator rights aren't needed. Or press **Windows key + X** and choose **Terminal**, which opens PowerShell too. Copy the two lines below, right-click in the window to paste them, and press **Enter**. If Windows asks whether to allow Git to make changes, click **Yes**: that's the Git installation.
+To open PowerShell, press the **Windows key**, type `PowerShell`, and click **Windows PowerShell**. Administrator rights aren't needed. Or press **Windows key + X** and choose **Terminal**, which opens PowerShell too. Copy the two lines below, right-click in the window to paste them, and press **Enter**. If Windows asks whether to allow Git or Node.js to make changes, click **Yes**: that's their installation.
 ```powershell
 $env:DOTFILES_REPO = "YOUR_USER/claude-dotfiles"
 irm https://raw.githubusercontent.com/YOUR_USER/claude-dotfiles/main/bootstrap.ps1 | iex
 ```
 
 The script:
-1. installs git if it's missing: apt, dnf, pacman or zypper on Linux, which may ask for your password; winget on Windows (Git for Windows);
+1. installs git and Node.js if they're missing: apt, dnf, pacman or zypper on Linux, which may ask for your password; winget on Windows. Some plugins' hooks run Node.js; cloud sessions already have it;
 2. downloads the repo to `~/.claude/skills/dotfiles`;
 3. installs the plugins and skills;
 4. adds the import line at the top of `~/.claude/CLAUDE.md`, keeping what's already there.
