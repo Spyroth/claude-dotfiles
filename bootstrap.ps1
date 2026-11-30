@@ -28,6 +28,19 @@ if (-not (Find-Bash)) {
   if (-not (Find-Bash)) { Fail "Git was installed but not found. Open a new PowerShell window and run this again." }
 }
 
+# Some plugins run Node.js in their hooks. Missing Node isn't fatal: those hooks just fail.
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+  Write-Host "==> Installing Node.js, used by some plugins' hooks" -ForegroundColor Cyan
+  if (Get-Command winget -ErrorAction SilentlyContinue) {
+    winget install --id OpenJS.NodeJS.LTS -e --source winget --accept-package-agreements --accept-source-agreements
+    $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" +
+                [Environment]::GetEnvironmentVariable("Path", "User")
+  }
+  if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    Write-Host "Warning: Node.js couldn't be installed. Get it from https://nodejs.org: some plugins' hooks need it." -ForegroundColor Yellow
+  }
+}
+
 $bash = Find-Bash
 Write-Host "==> Running the setup with Git Bash" -ForegroundColor Cyan
 & $bash -lc "curl -fsSL https://raw.githubusercontent.com/$repo/main/bootstrap.sh | bash -s -- $repo"

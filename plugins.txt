@@ -1,6 +1,11 @@
 # name  repo  ref  [subfolder] [off]
-superpowers        obra/superpowers                   main  off
+superpowers        obra/superpowers                   main
 frontend-design    anthropics/claude-plugins-official main  plugins/frontend-design
 archify            tt-a1i/archify                     main  archify
 archify-pr         tt-a1i/archify                     main  archify-pr
-mattpocock-skills  mattpocock/skills                  main
+mattpocock-skills  mattpocock/skills                  main  off
+humanizer          blader/humanizer                   main
+ponytail           DietrichGebert/ponytail            main
+# ai-job-search    ai-job-search-dev/ai-job-search    master .claude/skills/job-application-assistant
+# cli-anything     HKUDS/CLI-Anything                 main  cli-anything-plugin
+# impeccable       pbakaus/impeccable                 main  plugin

@@ -66,6 +66,19 @@ fi
 rm -f "$S"/.fp-*
 { echo "built: $(date -u +%FT%TZ)"; cat "$F"; } > "$S/.setup-info"
 
+# Enabled plugins whose hooks run Node.js need node on this computer.
+if ! command -v node >/dev/null 2>&1; then
+  need=$(for p in "$S"/*/; do
+    j="$p.claude-plugin/plugin.json"
+    [ -f "$j" ] && ! grep -q '"defaultEnabled": false' "$j" &&
+      grep -qsE '"command": *"[^"]*\bnode\b' "$p"hooks/*.json && basename "$p"
+  done | paste -sd, -)
+  if [ -n "$need" ]; then
+    echo "Warning: Node.js isn't installed on this computer, and these plugins run it in their hooks: $need. Their hooks will fail until it's installed (https://nodejs.org)."
+    [ -n "$report" ] && echo "Tell the user about this warning in your first reply."
+  fi
+fi
+
 # Compare only the plugin parts that need a reload (name + parts hash).
 key() { awk '$3 == "plugin" {print $1, $4}'; }
 if [ -n "$report" ] && echo "$old" | awk 'NF == 4' | grep -q .; then
